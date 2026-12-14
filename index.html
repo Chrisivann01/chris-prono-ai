@@ -1,2 +1,74 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07152f"><title>CHRIS PRONO AI</title><style>
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#061126,#0a1c3c,#17143e);color:#f5f8ff;font:16px Arial,sans-serif}header{padding:16px 5%;background:#07152f;border-bottom:1px solid #294268;font-weight:bold;letter-spacing:1px}.logo{display:inline-grid;place-items:center;background:linear-gradient(135deg,#168cff,#9464ff);width:42px;height:42px;border-radius:13px;margin-right:10px}main{max-width:950px;margin:auto;padding:25px 5%}.hero,.box,.tile{border:1px solid #294268;border-radius:18px;padding:22px;background:#102344}.hero{background:linear-gradient(120deg,#102c53,#211c51)}.k{color:#80baff;font-size:11px;letter-spacing:2px}h1{font-size:clamp(28px,6vw,44px)}p,small{color:#a9b8d2;line-height:1.5}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.tile{padding:16px}.tile b{display:block;margin-bottom:8px}form{display:grid;grid-template-columns:1fr 1fr;gap:10px}input,select,button{padding:13px;border-radius:10px;border:1px solid #36527a;background:#091a34;color:white;font-size:15px}button{grid-column:1/-1;background:linear-gradient(100deg,#168cff,#9464ff);border:0;font-weight:bold}.notice{margin-top:16px;background:#2a2518;color:#f5dca1;border:1px solid #66542c;padding:13px;border-radius:11px;font-size:12px}.result{display:none;margin-top:12px;padding:13px;background:#132d4e;border-radius:10px}@media(max-width:650px){.tiles{grid-template-columns:1fr}form{grid-template-columns:1fr}main{padding:18px 4%}}</style></head><body><header><span class="logo">⚽</span>CHRIS PRONO AI</header><main><section class="hero"><div class="k">SPORTS INTELLIGENCE</div><h1>Analysez les rencontres.<br><span style="color:#80baff">Décidez avec méthode.</span></h1><p>Une plateforme dédiée aux statistiques sportives, à l'analyse des matchs et au suivi des performances.</p></section><div class="tiles"><div class="tile"><b>⚽ Multi-sports</b><small>Football, basketball, tennis et autres sports à intégrer.</small></div><div class="tile"><b>🤖 Double analyse</b><small>Analyses automatiques et analyses à la demande prévues.</small></div><div class="tile"><b>🔓 Accès gratuit</b><small>Version gratuite au lancement, espace VIP envisagé ensuite.</small></div></div><section class="box"><h2>Préparer une analyse</h2><p>Cette page prépare une demande, mais ne calcule pas encore de pronostic réel.</p><form id="f"><select id="s" required><option value="">Choisir un sport</option><option>Football</option><option>Basketball</option><option>Tennis</option><option>Volleyball</option><option>Autre sport</option></select><input id="d" type="date"><input id="a" placeholder="Équipe / joueur 1" required><input id="b" placeholder="Équipe / joueur 2" required><button>Préparer l'analyse</button></form><div id="r" class="result"></div></section><div class="notice">Prototype d'interface uniquement : les données sportives, le moteur prédictif et les paiements ne sont pas encore connectés. Aucun pronostic ne garantit un résultat. Les paris comportent un risque de perte financière.</div></main><script>document.getElementById('f').onsubmit=e=>{e.preventDefault();let r=document.getElementById('r');r.style.display='block';r.textContent='Demande préparée : '+s.value+' — '+a.value+' contre '+b.value+'. Le moteur réel sera connecté dans une prochaine étape.'}</script></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07152f"><title>CHRIS PRONO AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#061126,#0a1c3c,#17143e);color:#f5f8ff;font:16px Arial,sans-serif}
+header{padding:16px 5%;background:#07152f;border-bottom:1px solid #294268;font-weight:bold;letter-spacing:1px}
+.logo{display:inline-grid;place-items:center;background:linear-gradient(135deg,#168cff,#9464ff);width:42px;height:42px;border-radius:13px;margin-right:10px;vertical-align:middle}
+main{max-width:1000px;margin:auto;padding:24px 5%}.hero,.panel{border:1px solid #294268;border-radius:18px;padding:22px;background:#102344;margin-bottom:18px}
+.hero{background:linear-gradient(120deg,#102c53,#211c51)}.k{color:#80baff;font-size:11px;letter-spacing:2px}
+h1{font-size:clamp(28px,6vw,42px)}h2{font-size:21px;margin:0 0 14px}p,small{color:#a9b8d2;line-height:1.5}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:24px 0 12px}
+button{padding:12px 15px;border:0;border-radius:10px;background:linear-gradient(100deg,#168cff,#9464ff);color:white;font-weight:bold}
+.status{padding:13px;border-radius:10px;background:#132d4e;color:#c6d8f4;margin:12px 0}
+.error{background:#3a222b;color:#ffd1d7}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.match{padding:15px;border:1px solid #294268;border-radius:14px;background:#102344}
+.matchtop{display:flex;justify-content:space-between;gap:8px;color:#9fb5d5;font-size:11px}
+.teams{font-size:16px;font-weight:bold;margin:13px 0 7px}.score{font-size:13px;color:#8bc4ff}
+.muted{color:#a9b8d2;font-size:12px}.empty{padding:22px;text-align:center;color:#a9b8d2;border:1px dashed #36527a;border-radius:14px}
+.note{font-size:12px;background:#2a2518;color:#f5dca1;border:1px solid #66542c;padding:13px;border-radius:11px;margin-top:18px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}main{padding:18px 4%}}
+</style></head>
+<body>
+<header><span class="logo">⚽</span>CHRIS PRONO AI</header>
+<main>
+<section class="hero"><div class="k">SPORTS INTELLIGENCE</div>
+<h1>Les matchs du jour.<br><span style="color:#80baff">Les données en direct.</span></h1>
+<p>Consultez les rencontres de football récupérées depuis API-Football.</p></section>
+<div class="row"><h2>⚽ Rencontres du jour</h2><button id="refresh">Actualiser</button></div>
+<div id="status" class="status">Préparation du chargement…</div>
+<div id="matches" class="grid"><div class="empty">Chargement des rencontres…</div></div>
+<div class="note">Les informations affichées sont des données de rencontres, pas des pronostics garantis. Les analyses et prédictions seront ajoutées après validation des données. Les paris comportent un risque de perte financière.</div>
+</main>
+<script>
+const API_BASE='https://chris-prono-ai.akaffouchrisivann4.workers.dev';
+const statusBox=document.getElementById('status');
+const list=document.getElementById('matches');
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function todayAbidjan(){
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Abidjan',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+}
+function render(f){
+ const home=f.teams?.home?.name||'Équipe domicile';
+ const away=f.teams?.away?.name||'Équipe extérieure';
+ const league=f.league?.name||'Compétition';
+ const country=f.league?.country||'';
+ const status=f.fixture?.status?.long||'À venir';
+ const date=f.fixture?.date?new Date(f.fixture.date).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'short',timeStyle:'short'}):'Horaire indisponible';
+ const goals=f.goals||{};
+ const score=(goals.home!==null&&goals.away!==null)?`${goals.home} - ${goals.away}`:'Non commencé';
+ return `<article class="match"><div class="matchtop"><span>${esc(league)}${country?' · '+esc(country):''}</span><span>${esc(status)}</span></div><div class="teams">${esc(home)} <span style="color:#80baff">—</span> ${esc(away)}</div><div class="score">Score : ${esc(score)}</div><div class="muted">${esc(date)}</div></article>`;
+}
+async function load(){
+ statusBox.className='status';statusBox.textContent='Chargement des matchs du jour…';
+ list.innerHTML='<div class="empty">Connexion à API-Football…</div>';
+ try{
+  const res=await fetch(`${API_BASE}/fixtures?date=${todayAbidjan()}`);
+  const data=await res.json();
+  if(!res.ok) throw new Error(data.message||data.error||`Erreur HTTP ${res.status}`);
+  if(data.errors && Object.keys(data.errors).length) throw new Error(JSON.stringify(data.errors));
+  const matches=Array.isArray(data.response)?data.response:[];
+  if(!matches.length){list.innerHTML='<div class="empty">Aucun match retourné pour aujourd’hui. Cela peut dépendre de la couverture de votre abonnement API-Football.</div>';statusBox.textContent='Connexion réussie, mais aucun match disponible dans la réponse.';return;}
+  list.innerHTML=matches.map(render).join('');
+  statusBox.textContent=`Connexion réussie · ${matches.length} match(s) trouvé(s) aujourd’hui.`;
+ }catch(e){
+  list.innerHTML='<div class="empty">Impossible de charger les matchs. Vérifiez le Worker, la clé API et votre connexion.</div>';
+  statusBox.className='status error';statusBox.textContent='Erreur : '+e.message;
+ }
+}
+document.getElementById('refresh').addEventListener('click',load);
+load();
+</script>
+</body></html>

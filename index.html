@@ -32,7 +32,7 @@ p,small,.muted{color:#a9b8d2;line-height:1.5}button{padding:11px 14px;border:0;b
 <section class="hero" style="margin-top:24px">
  <div class="k">COTES RÉELLES & COMBINAISONS</div>
  <h2 style="margin:8px 0">Créer mon combiné</h2>
- <p>Chargez les cotes d'un match, choisissez un marché et une issue, puis ajoutez-la au combiné.</p>
+ <p>Ajoutez vos choix manuellement ou laissez CHRIS PRONO AI rechercher automatiquement les cotes et pronostics disponibles.</p>
  <div class="row" style="margin:12px 0">
   <label for="stake">Mise (FCFA)</label>
   <input id="stake" type="number" min="1" value="1000" style="width:130px;padding:10px;border-radius:9px;border:1px solid #36527a;background:#07152f;color:white">
@@ -43,13 +43,14 @@ p,small,.muted{color:#a9b8d2;line-height:1.5}button{padding:11px 14px;border:0;b
   <button id="autoCombo" type="button">Proposer un combiné automatique</button>
   <button id="clearCombo" type="button">Vider le combiné</button>
  </div>
- <p class="muted">Le combiné automatique utilise uniquement les cotes réellement chargées ci-dessus. Il faut au moins 3 matchs avec des cotes disponibles. Les cotes peuvent changer.</p>
+ <p class="muted">Le bouton automatique analyse jusqu'à 12 rencontres à venir. Les données indisponibles sont ignorées. Les cotes peuvent changer.</p>
 </section>
 <div class="note">Les pronostics sont des estimations fournies par API-Football lorsqu'elles sont disponibles. Tous les matchs n'ont pas nécessairement de prédiction. Aucune prédiction ne garantit un résultat. Les paris comportent un risque de perte financière.</div>
 </main>
 <script>
 const API_BASE='https://chris-prono-ai.akaffouchrisivann4.workers.dev';
 const statusBox=document.getElementById('status'), list=document.getElementById('matches');
+let currentFixtures=[];
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function todayAbidjan(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Abidjan',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function render(f){
@@ -98,6 +99,7 @@ async function load(){
   if(!res.ok) throw new Error(data.message||data.error||`Erreur HTTP ${res.status}`);
   if(data.errors && Object.keys(data.errors).length) throw new Error(JSON.stringify(data.errors));
   const matches=Array.isArray(data.response)?data.response:[];
+  currentFixtures=matches;
   if(!matches.length){list.innerHTML='<div class="empty">Aucun match retourné pour aujourd’hui.</div>';statusBox.textContent='Connexion réussie, mais aucun match disponible.';return;}
   list.innerHTML=matches.map(render).join('');
   statusBox.textContent=`Connexion réussie · ${matches.length} match(s) trouvé(s) aujourd’hui.`;
@@ -167,34 +169,55 @@ document.getElementById('autoCombo').addEventListener('click', async ()=>{
  const button=document.getElementById('autoCombo');
  const original=button.textContent;
  button.disabled=true;
- button.textContent='Analyse des matchs…';
+ button.textContent='Recherche des matchs…';
  try{
+  // Prendre les prochaines rencontres, sans demander à l'utilisateur de charger les cotes une par une.
+  const now=Date.now();
+  const upcoming=currentFixtures
+   .filter(f=>f.fixture?.id && f.fixture?.date && new Date(f.fixture.date).getTime()>=now && ['NS','TBD'].includes(f.fixture?.status?.short||'NS'))
+   .sort((a,b)=>new Date(a.fixture.date)-new Date(b.fixture.date))
+   .slice(0,12);
+  if(!upcoming.length){alert('Aucun match à venir disponible dans la liste actuelle. Appuyez sur Actualiser.');return;}
   const candidates=[];
-  for(const [id,items] of oddsCache.entries()){
-   const winnerMarkets=items.filter(x=>{
-    const m=x.market.toLowerCase();
-    return m.includes('match winner')||m.includes('1x2')||m==='vainqueur';
-   });
-   if(!winnerMarkets.length) continue;
+  let checked=0;
+  for(const fixture of upcoming){
+   const id=String(fixture.fixture.id);
+   checked++;
+   button.textContent=`Analyse ${checked}/${upcoming.length}…`;
+   // Vérifier d'abord le pronostic pour éviter une requête de cotes inutile.
    let predictionData;
    try{
-    const res=await fetch(`${API_BASE}/predictions?fixture=${encodeURIComponent(id)}`);
-    predictionData=await res.json();
-    if(!res.ok || (predictionData.errors && Object.keys(predictionData.errors).length)) continue;
+    const pr=await fetch(`${API_BASE}/predictions?fixture=${encodeURIComponent(id)}`);
+    predictionData=await pr.json();
+    if(!pr.ok || (predictionData.errors && Object.keys(predictionData.errors).length)) continue;
    }catch(_){continue;}
    const p=Array.isArray(predictionData.response)?predictionData.response[0]?.predictions:null;
    const pct=p?.percent||{};
-   const probability = {
-    home: parseFloat(String(pct.home||'').replace('%','').replace(',','.')),
-    draw: parseFloat(String(pct.draw||'').replace('%','').replace(',','.')),
-    away: parseFloat(String(pct.away||'').replace('%','').replace(',','.'))
+   const probability={
+    home:parseFloat(String(pct.home||'').replace('%','').replace(',','.')),
+    draw:parseFloat(String(pct.draw||'').replace('%','').replace(',','.')),
+    away:parseFloat(String(pct.away||'').replace('%','').replace(',','.'))
    };
    if(!Object.values(probability).some(Number.isFinite)) continue;
+   let oddsItems=oddsCache.get(id);
+   if(!oddsItems){
+    try{
+     const or=await fetch(`${API_BASE}/odds?fixture=${encodeURIComponent(id)}`);
+     const od=await or.json();
+     if(!or.ok || (od.errors && Object.keys(od.errors).length)) continue;
+     oddsItems=flattenOdds(od);
+     oddsCache.set(id,oddsItems);
+    }catch(_){continue;}
+   }
+   const winnerMarkets=oddsItems.filter(x=>{
+    const m=String(x.market||'').toLowerCase();
+    return m.includes('match winner')||m.includes('1x2')||m==='vainqueur';
+   });
    const getSide=value=>{
     const v=String(value||'').trim().toLowerCase();
-    if(v==='home'||v==='1') return 'home';
-    if(v==='draw'||v==='x') return 'draw';
-    if(v==='away'||v==='2') return 'away';
+    if(v==='home'||v==='1'||v.includes('home')) return 'home';
+    if(v==='draw'||v==='x'||v.includes('draw')) return 'draw';
+    if(v==='away'||v==='2'||v.includes('away')) return 'away';
     return null;
    };
    const usable=winnerMarkets.map(x=>({...x,side:getSide(x.choice)}))
@@ -202,24 +225,21 @@ document.getElementById('autoCombo').addEventListener('click', async ()=>{
    if(!usable.length) continue;
    usable.sort((a,b)=>probability[b.side]-probability[a.side]);
    const best=usable[0];
-   const card=document.querySelector(`.odds-load[data-fixture="${id}"]`)?.closest('.match');
-   candidates.push({
-    fixture:id, ...best,
-    match:card?.querySelector('.teams')?.textContent.trim()||'Match',
-    probability:probability[best.side]
-   });
+   const home=fixture.teams?.home?.name||'Domicile';
+   const away=fixture.teams?.away?.name||'Extérieur';
+   candidates.push({...best,fixture:id,match:`${home} — ${away}`,probability:probability[best.side]});
   }
   candidates.sort((a,b)=>b.probability-a.probability);
   const chosen=candidates.slice(0,5);
   if(chosen.length<3){
-   alert('Pas assez de données fiables pour créer un combiné automatique. Chargez les cotes de plusieurs matchs ayant aussi un pronostic API disponible.');
+   alert(`Analyse terminée : ${chosen.length} match(s) avec cotes et pronostic compatibles sur ${upcoming.length} examinés. L'API ne fournit pas assez de données pour un combiné de 3 matchs aujourd'hui.`);
    return;
   }
   combo=chosen;
   updateCombo();
-  alert('Combiné proposé à partir des probabilités API et des cotes réelles. Vérifiez chaque sélection avant toute décision.');
+  alert(`Combiné automatique créé avec ${chosen.length} matchs. Vérifiez les équipes, les choix et les cotes : aucune sélection n'est garantie.`);
  }catch(e){
-  alert('Impossible de préparer le combiné automatique : '+e.message);
+  alert('Erreur pendant la création du combiné : '+e.message);
  }finally{
   button.disabled=false;
   button.textContent=original;

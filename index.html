@@ -30,7 +30,7 @@ p,small,.muted{color:#a9b8d2;line-height:1.5}button{padding:11px 14px;border:0;b
 <div id="matches" class="grid"><div class="empty">Chargement des rencontres…</div></div>
 
 <section class="hero" style="margin-top:24px">
- <div class="k">COTES RÉELLES & COMBINAISONS</div>
+ <div class="k">COTES RÉELLES & COMBINÉ PRUDENT</div>
  <h2 style="margin:8px 0">Créer mon combiné</h2>
  <p>Ajoutez vos choix manuellement ou laissez CHRIS PRONO AI rechercher automatiquement les cotes et pronostics disponibles.</p>
  <div class="row" style="margin:12px 0">
@@ -40,10 +40,10 @@ p,small,.muted{color:#a9b8d2;line-height:1.5}button{padding:11px 14px;border:0;b
  <div id="comboSelections" class="empty">Aucune sélection ajoutée pour le moment.</div>
  <div class="status" id="comboTotals">Cote totale : — · Gain potentiel : — · Bénéfice potentiel : —</div>
  <div class="row" style="margin:12px 0">
-  <button id="autoCombo" type="button">Proposer un combiné automatique</button>
+  <button id="autoCombo" type="button">Créer un combiné prudent</button>
   <button id="clearCombo" type="button">Vider le combiné</button>
  </div>
- <p class="muted">Le bouton automatique analyse jusqu'à 12 rencontres à venir. Les données indisponibles sont ignorées. Les cotes peuvent changer.</p>
+ <p class="muted">Le mode prudent retient au maximum 3 choix avec une probabilité estimée d’au moins 65 % et une cote individuelle de 2.00 maximum. Si les données sont insuffisantes, aucun combiné n’est forcé.</p>
 </section>
 <div class="note">Les pronostics sont des estimations fournies par API-Football lorsqu'elles sont disponibles. Tous les matchs n'ont pas nécessairement de prédiction. Aucune prédiction ne garantit un résultat. Les paris comportent un risque de perte financière.</div>
 </main>
@@ -230,14 +230,14 @@ document.getElementById('autoCombo').addEventListener('click', async ()=>{
    candidates.push({...best,fixture:id,match:`${home} — ${away}`,probability:probability[best.side]});
   }
   candidates.sort((a,b)=>b.probability-a.probability);
-  const chosen=candidates.slice(0,5);
+  const chosen=candidates.filter(x=>x.probability>=65 && x.odd<=2.00).slice(0,3);
   if(chosen.length<3){
-   alert(`Analyse terminée : ${chosen.length} match(s) avec cotes et pronostic compatibles sur ${upcoming.length} examinés. L'API ne fournit pas assez de données pour un combiné de 3 matchs aujourd'hui.`);
+   alert(`Mode prudent : seulement ${chosen.length} sélection(s) respectent les critères sur ${upcoming.length} matchs examinés. Aucun combiné n’est créé si 3 choix prudents ne sont pas disponibles.`);
    return;
   }
   combo=chosen;
   updateCombo();
-  alert(`Combiné automatique créé avec ${chosen.length} matchs. Vérifiez les équipes, les choix et les cotes : aucune sélection n'est garantie.`);
+  alert(`Combiné prudent créé avec ${chosen.length} matchs. Critères : probabilité estimée ≥ 65 % et cote ≤ 2.00 par match. Ce sont des estimations, jamais une garantie de gain.`);
  }catch(e){
   alert('Erreur pendant la création du combiné : '+e.message);
  }finally{

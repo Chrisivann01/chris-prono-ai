@@ -163,20 +163,67 @@ async function loadOdds(id,button){
  }catch(e){box.textContent='Impossible de charger les cotes : '+e.message;}
  finally{button.disabled=false;button.textContent='Actualiser les cotes';}
 }
-document.getElementById('autoCombo').addEventListener('click',()=>{
- const candidates=[];
- for(const [id,items] of oddsCache.entries()){
-  if(combo.some(x=>x.fixture===id)) continue;
-  const available=items.filter(x=>x.market.toLowerCase().includes('match winner')||x.market.toLowerCase()==='vainqueur');
-  const pool=available.length?available:items;
-  if(pool.length)candidates.push({fixture:id,...pool.reduce((a,b)=>b.odd<a.odd?b:a)});
+document.getElementById('autoCombo').addEventListener('click', async ()=>{
+ const button=document.getElementById('autoCombo');
+ const original=button.textContent;
+ button.disabled=true;
+ button.textContent='Analyse des matchs…';
+ try{
+  const candidates=[];
+  for(const [id,items] of oddsCache.entries()){
+   const winnerMarkets=items.filter(x=>{
+    const m=x.market.toLowerCase();
+    return m.includes('match winner')||m.includes('1x2')||m==='vainqueur';
+   });
+   if(!winnerMarkets.length) continue;
+   let predictionData;
+   try{
+    const res=await fetch(`${API_BASE}/predictions?fixture=${encodeURIComponent(id)}`);
+    predictionData=await res.json();
+    if(!res.ok || (predictionData.errors && Object.keys(predictionData.errors).length)) continue;
+   }catch(_){continue;}
+   const p=Array.isArray(predictionData.response)?predictionData.response[0]?.predictions:null;
+   const pct=p?.percent||{};
+   const probability = {
+    home: parseFloat(String(pct.home||'').replace('%','').replace(',','.')),
+    draw: parseFloat(String(pct.draw||'').replace('%','').replace(',','.')),
+    away: parseFloat(String(pct.away||'').replace('%','').replace(',','.'))
+   };
+   if(!Object.values(probability).some(Number.isFinite)) continue;
+   const getSide=value=>{
+    const v=String(value||'').trim().toLowerCase();
+    if(v==='home'||v==='1') return 'home';
+    if(v==='draw'||v==='x') return 'draw';
+    if(v==='away'||v==='2') return 'away';
+    return null;
+   };
+   const usable=winnerMarkets.map(x=>({...x,side:getSide(x.choice)}))
+    .filter(x=>x.side && Number.isFinite(probability[x.side]));
+   if(!usable.length) continue;
+   usable.sort((a,b)=>probability[b.side]-probability[a.side]);
+   const best=usable[0];
+   const card=document.querySelector(`.odds-load[data-fixture="${id}"]`)?.closest('.match');
+   candidates.push({
+    fixture:id, ...best,
+    match:card?.querySelector('.teams')?.textContent.trim()||'Match',
+    probability:probability[best.side]
+   });
+  }
+  candidates.sort((a,b)=>b.probability-a.probability);
+  const chosen=candidates.slice(0,5);
+  if(chosen.length<3){
+   alert('Pas assez de données fiables pour créer un combiné automatique. Chargez les cotes de plusieurs matchs ayant aussi un pronostic API disponible.');
+   return;
+  }
+  combo=chosen;
+  updateCombo();
+  alert('Combiné proposé à partir des probabilités API et des cotes réelles. Vérifiez chaque sélection avant toute décision.');
+ }catch(e){
+  alert('Impossible de préparer le combiné automatique : '+e.message);
+ }finally{
+  button.disabled=false;
+  button.textContent=original;
  }
- if(candidates.length<3){alert('Chargez d’abord les cotes réelles d’au moins 3 matchs différents. Le site ne fabrique pas de cotes.');return;}
- combo=candidates.slice(0,Math.min(5,candidates.length)).map(x=>{
-  const card=document.querySelector(`.odds-load[data-fixture="${x.fixture}"]`)?.closest('.match');
-  return {...x,match:card?.querySelector('.teams')?.textContent.trim()||'Match'};
- });
- updateCombo();
 });
 
 document.getElementById('refresh').addEventListener('click',load);

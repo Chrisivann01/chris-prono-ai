@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07152f"><title>CHRIS PRONO AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#061126,#0a1c3c,#17143e);color:#f5f8ff;font:16px Arial,sans-serif}
+header{padding:16px 5%;background:#07152f;border-bottom:1px solid #294268;font-weight:bold;letter-spacing:1px}
+.logo{display:inline-grid;place-items:center;background:linear-gradient(135deg,#168cff,#9464ff);width:42px;height:42px;border-radius:13px;margin-right:10px;vertical-align:middle}
+main{max-width:1000px;margin:auto;padding:24px 5%}.hero,.match{border:1px solid #294268;border-radius:18px;padding:18px;background:#102344;margin-bottom:14px}
+.hero{background:linear-gradient(120deg,#102c53,#211c51)}.k{color:#80baff;font-size:11px;letter-spacing:2px}
+h1{font-size:clamp(28px,6vw,42px)}h2{font-size:21px;margin:0}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:24px 0 12px}
+p,small,.muted{color:#a9b8d2;line-height:1.5}button{padding:11px 14px;border:0;border-radius:10px;background:linear-gradient(100deg,#168cff,#9464ff);color:white;font-weight:bold}
+.status{padding:13px;border-radius:10px;background:#132d4e;color:#c6d8f4;margin:12px 0}.error{background:#3a222b;color:#ffd1d7}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.match{margin:0;padding:15px}
+.matchtop{display:flex;justify-content:space-between;gap:8px;color:#9fb5d5;font-size:11px}.teams{font-size:16px;font-weight:bold;margin:13px 0 7px}.score{font-size:13px;color:#8bc4ff}
+.muted{font-size:12px}.prediction{margin-top:12px;padding:12px;border-radius:12px;background:#0a1a32;border:1px solid #36527a}
+.prediction p{margin:6px 0}.predbtn{width:100%;margin-top:12px}.note{font-size:12px;background:#2a2518;color:#f5dca1;border:1px solid #66542c;padding:13px;border-radius:11px;margin-top:18px}
+.empty{padding:22px;text-align:center;color:#a9b8d2;border:1px dashed #36527a;border-radius:14px}\n.oddsbox{margin-top:12px;padding:12px;background:#0a1a32;border:1px solid #36527a;border-radius:12px}.oddsbox select{width:100%;margin:7px 0;padding:10px;border-radius:8px;background:#07152f;color:white;border:1px solid #36527a}.oddsbox button{margin-top:7px}.smallbtn{padding:8px 10px;font-size:12px}.leg{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px;border-bottom:1px solid #294268;text-align:left}.leg:last-child{border-bottom:0}
+@media(max-width:650px){.grid{grid-template-columns:1fr}main{padding:18px 4%}}
+</style></head>
+<body>
+<header><span class="logo">⚽</span>CHRIS PRONO AI</header>
+<main>
+<section class="hero"><div class="k">SPORTS INTELLIGENCE</div>
+<h1>Les matchs du jour.<br><span style="color:#80baff">Analyses et tendances.</span></h1>
+<p>Rencontres récupérées depuis API-Football. Appuyez sur « Voir le pronostic » pour demander l'analyse disponible pour un match.</p></section>
+<div class="row"><h2>⚽ Rencontres du jour</h2><button id="refresh">Actualiser</button></div>
+<div id="status" class="status">Préparation du chargement…</div>
+<div id="matches" class="grid"><div class="empty">Chargement des rencontres…</div></div>
+
+<section class="hero" style="margin-top:24px">
+ <div class="k">COTES RÉELLES & COMBINÉ PRUDENT</div>
+ <h2 style="margin:8px 0">Créer mon combiné</h2>
+ <p>Ajoutez vos choix manuellement ou laissez CHRIS PRONO AI rechercher automatiquement les cotes et pronostics disponibles.</p>
+ <div class="row" style="margin:12px 0">
+  <label for="stake">Mise (FCFA)</label>
+  <input id="stake" type="number" min="1" value="1000" style="width:130px;padding:10px;border-radius:9px;border:1px solid #36527a;background:#07152f;color:white">
+ </div>
+ <div id="comboSelections" class="empty">Aucune sélection ajoutée pour le moment.</div>
+ <div class="status" id="comboTotals">Cote totale : — · Gain potentiel : — · Bénéfice potentiel : —</div>
+ <div class="row" style="margin:12px 0">
+  <button id="autoCombo" type="button">Créer un combiné prudent</button>
+  <button id="clearCombo" type="button">Vider le combiné</button>
+ </div>
+ <p class="muted">Le mode prudent retient au maximum 3 choix avec une probabilité estimée d’au moins 65 % et une cote individuelle de 2.00 maximum. Si les données sont insuffisantes, aucun combiné n’est forcé.</p>
+</section>
+<div class="note">Les pronostics sont des estimations fournies par API-Football lorsqu'elles sont disponibles. Tous les matchs n'ont pas nécessairement de prédiction. Aucune prédiction ne garantit un résultat. Les paris comportent un risque de perte financière.</div>
+</main>
+<script>
+const API_BASE='https://chris-prono-ai.akaffouchrisivann4.workers.dev';
+const statusBox=document.getElementById('status'), list=document.getElementById('matches');
+// Limite les appels à API-Football : une requête au maximum toutes les 7 secondes.
+let lastApiRequestAt=0;
+let apiRequestQueue=Promise.resolve();
+function apiFetch(url){
+ const task=apiRequestQueue.then(async()=>{
+  const wait=Math.max(0,7000-(Date.now()-lastApiRequestAt));
+  if(wait) await new Promise(resolve=>setTimeout(resolve,wait));
+  lastApiRequestAt=Date.now();
+  return fetch(url);
+ });
+ apiRequestQueue=task.catch(()=>{});
+ return task;
+}
+let currentFixtures=[];
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function todayAbidjan(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Abidjan',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function render(f){
+ const home=f.teams?.home?.name||'Équipe domicile', away=f.teams?.away?.name||'Équipe extérieure';
+ const league=f.league?.name||'Compétition', country=f.league?.country||'';
+ const status=f.fixture?.status?.long||'À venir';
+ const date=f.fixture?.date?new Date(f.fixture.date).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'short',timeStyle:'short'}):'Horaire indisponible';
+ const goals=f.goals||{}, score=(goals.home!==null&&goals.away!==null)?`${goals.home} - ${goals.away}`:'Non commencé';
+ const id=f.fixture?.id;
+ return `<article class="match"><div class="matchtop"><span>${esc(league)}${country?' · '+esc(country):''}</span><span>${esc(status)}</span></div>
+ <div class="teams">${esc(home)} <span style="color:#80baff">—</span> ${esc(away)}</div><div class="score">Score : ${esc(score)}</div><div class="muted">${esc(date)}</div>
+ <button class="predbtn" data-fixture="${esc(id)}">Voir le pronostic</button><div class="prediction" id="pred-${esc(id)}" hidden></div><button class="predbtn odds-load" data-fixture="${esc(id)}" style="margin-top:8px">Charger les cotes réelles</button><div class="oddsbox" id="odds-${esc(id)}" hidden></div></article>`;
+}
+function showPrediction(box, item){
+ const p=item?.predictions||{}, percent=p.percent||{}, winner=p.winner||{}, goals=p.goals||{};
+ const advice=p.advice||'Aucun conseil disponible';
+ const winnerText=winner.name||'Vainqueur non déterminé';
+ const rows=[
+  `<p><b>Vainqueur estimé :</b> ${esc(winnerText)}</p>`,
+  `<p><b>Probabilités :</b> domicile ${esc(percent.home||'—')} · nul ${esc(percent.draw||'—')} · extérieur ${esc(percent.away||'—')}</p>`,
+  `<p><b>Buts estimés :</b> domicile ${esc(goals.home||'—')} · extérieur ${esc(goals.away||'—')}</p>`,
+  `<p class="muted">Les valeurs de buts sont des indications fournies par l’API ; elles ne représentent pas un score exact garanti.</p>
+  <p><b>Conseil API :</b> ${esc(advice)}</p>`
+ ];
+ box.innerHTML=rows.join('');
+}
+async function prediction(id, button){
+ const box=document.getElementById('pred-'+id);
+ button.disabled=true;button.textContent='Analyse en cours…';box.hidden=false;box.textContent='Recherche du pronostic disponible…';
+ try{
+  const res=await apiFetch(`${API_BASE}/predictions?fixture=${encodeURIComponent(id)}`);
+  const data=await res.json();
+  if(!res.ok) throw new Error(data.error||data.message||`Erreur HTTP ${res.status}`);
+  if(data.errors && Object.keys(data.errors).length) throw new Error(JSON.stringify(data.errors));
+  const item=Array.isArray(data.response)?data.response[0]:null;
+  if(!item){box.textContent='Aucun pronostic disponible pour ce match.';}
+  else showPrediction(box,item);
+ }catch(e){box.textContent='Impossible de récupérer le pronostic : '+e.message;}
+ finally{button.disabled=false;button.textContent='Actualiser le pronostic';}
+}
+async function load(){
+ statusBox.className='status';statusBox.textContent='Chargement des matchs du jour…';
+ list.innerHTML='<div class="empty">Connexion à API-Football…</div>';
+ try{
+  const res=await apiFetch(`${API_BASE}/fixtures?date=${todayAbidjan()}`), data=await res.json();
+  if(!res.ok) throw new Error(data.message||data.error||`Erreur HTTP ${res.status}`);
+  if(data.errors && Object.keys(data.errors).length) throw new Error(JSON.stringify(data.errors));
+  const matches=Array.isArray(data.response)?data.response:[];
+  currentFixtures=matches;
+  if(!matches.length){list.innerHTML='<div class="empty">Aucun match retourné pour aujourd’hui.</div>';statusBox.textContent='Connexion réussie, mais aucun match disponible.';return;}
+  list.innerHTML=matches.map(render).join('');
+  statusBox.textContent=`Connexion réussie · ${matches.length} match(s) trouvé(s) aujourd’hui.`;
+  list.querySelectorAll('.predbtn').forEach(btn=>btn.addEventListener('click',()=>prediction(btn.dataset.fixture,btn)));
+ }catch(e){list.innerHTML='<div class="empty">Impossible de charger les matchs.</div>';statusBox.className='status error';statusBox.textContent='Erreur : '+e.message;}
+}
+
+const oddsCache = new Map();
+let combo = [];
+const comboBox = document.getElementById('comboSelections');
+const totalsBox = document.getElementById('comboTotals');
+const stakeInput = document.getElementById('stake');
+const money = n => new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(n)+' FCFA';
+
+function updateCombo(){
+ if(!combo.length){comboBox.className='empty';comboBox.textContent='Aucune sélection ajoutée pour le moment.';}
+ else{
+  comboBox.className='';
+  comboBox.innerHTML=combo.map((x,i)=>`<div class="leg"><span>${i+1}. ${esc(x.match)}<br><small>${esc(x.market)} · ${esc(x.choice)} — ${esc(x.bookmaker)}</small></span><b>${Number(x.odd).toFixed(2)}</b><button class="smallbtn" data-remove="${i}" type="button">Retirer</button></div>`).join('');
+  comboBox.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{combo.splice(Number(b.dataset.remove),1);updateCombo();}));
+ }
+ const stake=Math.max(0,Number(stakeInput.value)||0);
+ const total=combo.reduce((v,x)=>v*Number(x.odd),1);
+ const payout=combo.length?stake*total:0;
+ totalsBox.textContent=combo.length?`Cote totale : ${total.toFixed(2)} · Gain potentiel : ${money(payout)} · Bénéfice potentiel : ${money(payout-stake)}`:'Cote totale : — · Gain potentiel : — · Bénéfice potentiel : —';
+}
+stakeInput.addEventListener('input',updateCombo);
+document.getElementById('clearCombo').addEventListener('click',()=>{combo=[];updateCombo();});
+
+function flattenOdds(data){
+ const out=[];
+ for(const bookmaker of (data.response||[]).flatMap(x=>x.bookmakers||[])){
+  for(const bet of (bookmaker.bets||[])){
+   for(const val of (bet.values||[])){
+    const odd=Number(String(val.odd||'').replace(',','.'));
+    if(Number.isFinite(odd)&&odd>1) out.push({bookmaker:bookmaker.name||'Bookmaker',market:bet.name||'Marché',choice:val.value||'Issue',odd});
+   }
+  }
+ }
+ return out;
+}
+async function loadOdds(id,button){
+ const box=document.getElementById('odds-'+id);
+ button.disabled=true;button.textContent='Chargement des cotes…';box.hidden=false;box.textContent='Recherche des cotes réelles…';
+ try{
+  let items=oddsCache.get(String(id));
+  if(!items){
+   const res=await apiFetch(`${API_BASE}/odds?fixture=${encodeURIComponent(id)}`);
+   const data=await res.json();
+   if(!res.ok) throw new Error(data.message||data.error||`Erreur HTTP ${res.status}`);
+   if(data.errors&&Object.keys(data.errors).length) throw new Error(JSON.stringify(data.errors));
+   items=flattenOdds(data);oddsCache.set(String(id),items);
+  }
+  if(!items.length){box.textContent='Aucune cote disponible pour ce match.';return;}
+  box.innerHTML=`<b>Choisissez une cote</b><select class="odd-choice">${items.map((x,i)=>`<option value="${i}">${esc(x.bookmaker)} · ${esc(x.market)} · ${esc(x.choice)} : ${x.odd.toFixed(2)}</option>`).join('')}</select><button type="button" class="add-odd">Ajouter au combiné</button><p class="muted">${items.length} cote(s) trouvée(s). Les cotes affichées viennent de l'API.</p>`;
+  box.querySelector('.add-odd').addEventListener('click',()=>{
+   if(combo.length>=5){alert('Maximum 5 sélections dans ce combiné.');return;}
+   const item=items[Number(box.querySelector('.odd-choice').value)];
+   const match=box.closest('.match').querySelector('.teams').textContent.trim();
+   if(combo.some(x=>x.fixture===String(id))){alert('Un seul choix par match est autorisé dans ce combiné.');return;}
+   combo.push({...item,fixture:String(id),match});updateCombo();
+  });
+ }catch(e){box.textContent='Impossible de charger les cotes : '+e.message;}
+ finally{button.disabled=false;button.textContent='Actualiser les cotes';}
+}
+document.getElementById('autoCombo').addEventListener('click', async ()=>{
+ const button=document.getElementById('autoCombo');
+ const original=button.textContent;
+ button.disabled=true;
+ button.textContent='Recherche des matchs…';
+ try{
+  // Prendre les prochaines rencontres, sans demander à l'utilisateur de charger les cotes une par une.
+  const now=Date.now();
+  const upcoming=currentFixtures
+   .filter(f=>f.fixture?.id && f.fixture?.date && new Date(f.fixture.date).getTime()>=now && ['NS','TBD'].includes(f.fixture?.status?.short||'NS'))
+   .sort((a,b)=>new Date(a.fixture.date)-new Date(b.fixture.date))
+   .slice(0,6);
+  if(!upcoming.length){alert('Aucun match à venir disponible dans la liste actuelle. Appuyez sur Actualiser.');return;}
+  const candidates=[];
+  let checked=0;
+  for(const fixture of upcoming){
+   const id=String(fixture.fixture.id);
+   checked++;
+   button.textContent=`Analyse ${checked}/${upcoming.length}…`;
+   // Vérifier d'abord le pronostic pour éviter une requête de cotes inutile.
+   let predictionData;
+   try{
+    const pr=await apiFetch(`${API_BASE}/predictions?fixture=${encodeURIComponent(id)}`);
+    predictionData=await pr.json();
+    if(!pr.ok || (predictionData.errors && Object.keys(predictionData.errors).length)) continue;
+   }catch(_){continue;}
+   const p=Array.isArray(predictionData.response)?predictionData.response[0]?.predictions:null;
+   const pct=p?.percent||{};
+   const probability={
+    home:parseFloat(String(pct.home||'').replace('%','').replace(',','.')),
+    draw:parseFloat(String(pct.draw||'').replace('%','').replace(',','.')),
+    away:parseFloat(String(pct.away||'').replace('%','').replace(',','.'))
+   };
+   if(!Object.values(probability).some(Number.isFinite)) continue;
+   let oddsItems=oddsCache.get(id);
+   if(!oddsItems){
+    try{
+     const or=await apiFetch(`${API_BASE}/odds?fixture=${encodeURIComponent(id)}`);
+     const od=await or.json();
+     if(!or.ok || (od.errors && Object.keys(od.errors).length)) continue;
+     oddsItems=flattenOdds(od);
+     oddsCache.set(id,oddsItems);
+    }catch(_){continue;}
+   }
+   const winnerMarkets=oddsItems.filter(x=>{
+    const m=String(x.market||'').toLowerCase();
+    return m.includes('match winner')||m.includes('1x2')||m==='vainqueur';
+   });
+   const getSide=value=>{
+    const v=String(value||'').trim().toLowerCase();
+    if(v==='home'||v==='1'||v.includes('home')) return 'home';
+    if(v==='draw'||v==='x'||v.includes('draw')) return 'draw';
+    if(v==='away'||v==='2'||v.includes('away')) return 'away';
+    return null;
+   };
+   const usable=winnerMarkets.map(x=>({...x,side:getSide(x.choice)}))
+    .filter(x=>x.side && Number.isFinite(probability[x.side]));
+   if(!usable.length) continue;
+   usable.sort((a,b)=>probability[b.side]-probability[a.side]);
+   const best=usable[0];
+   const home=fixture.teams?.home?.name||'Domicile';
+   const away=fixture.teams?.away?.name||'Extérieur';
+   candidates.push({...best,fixture:id,match:`${home} — ${away}`,probability:probability[best.side]});
+  }
+  candidates.sort((a,b)=>b.probability-a.probability);
+  const chosen=candidates.filter(x=>x.probability>=65 && x.odd<=2.00).slice(0,3);
+  if(chosen.length<3){
+   alert(`Mode prudent : seulement ${chosen.length} sélection(s) respectent les critères sur ${upcoming.length} matchs examinés. Aucun combiné n’est créé si 3 choix prudents ne sont pas disponibles.`);
+   return;
+  }
+  combo=chosen;
+  updateCombo();
+  alert(`Combiné prudent créé avec ${chosen.length} matchs. Critères : probabilité estimée ≥ 65 % et cote ≤ 2.00 par match. Ce sont des estimations, jamais une garantie de gain.`);
+ }catch(e){
+  alert('Erreur pendant la création du combiné : '+e.message);
+ }finally{
+  button.disabled=false;
+  button.textContent=original;
+ }
+});
+
+document.getElementById('refresh').addEventListener('click',load);
+function attachOddsButtons(){document.querySelectorAll('.odds-load').forEach(btn=>btn.addEventListener('click',()=>loadOdds(btn.dataset.fixture,btn)));}
+const oldLoad=load;
+load=async function(){await oldLoad();attachOddsButtons();};
+updateCombo();load();
+</script></body></html>
